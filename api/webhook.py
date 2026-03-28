@@ -76,8 +76,23 @@ CLIENT_MAP = {
     },
     # Omega Driveways — add form ID when instant form is created
     # 'OMEGA_FORM_ID': { ... }
-    # T-Stokes Digital — add form ID when instant form is created
-    # 'AGENCY_FORM_ID': { ... }
+
+    # T-Stokes Digital — Agency Qualifier Form v1
+    '1315824660363148': {
+        'client':      'T-Stokes Digital',
+        'emoji':       '📱',
+        'pipeline_id': 'p0bjC22SRn77F1WKEuDH',
+        'stage_id':    '8c2ea3bf-4095-4f6a-b8c0-8fde5abbaaa2',
+        'tags':        ['T-Stokes Digital', 'Agency Lead', 'Instant Form', 'Meta Lead'],
+        'deal_value':  2500,
+        'custom_fields': {
+            'business_type':      'O4a2gXsmo5B5QFQJ30wb',
+            'monthly_revenue':    'FjPvjWxTx2GRuAC3e719',
+            'running_ads':        'MQN9VCLbE0LRhx2FBWxq',
+            'marketing_budget':   'aIK5Bff9Xcjl4c2WFS95',
+            'biggest_challenge':  'Lukm8cTF9AmhU7oMJffC',
+        }
+    },
 }
 
 
@@ -112,16 +127,23 @@ def create_ghl_contact(fields, config):
 
     cf_map = config.get('custom_fields', {})
     custom_fields_payload = []
-    if cf_map.get('travel_timeline') and fields.get('travel_timeline'):
-        custom_fields_payload.append({'id': cf_map['travel_timeline'], 'value': fields['travel_timeline']})
-    if cf_map.get('group_size') and fields.get('group_size'):
-        custom_fields_payload.append({'id': cf_map['group_size'], 'value': fields['group_size']})
-    if cf_map.get('budget') and fields.get('budget_per_person'):
-        custom_fields_payload.append({'id': cf_map['budget'], 'value': fields['budget_per_person']})
-    if cf_map.get('experience') and fields.get('experience_type'):
-        custom_fields_payload.append({'id': cf_map['experience'], 'value': fields['experience_type']})
-    if cf_map.get('lead_source'):
-        custom_fields_payload.append({'id': cf_map['lead_source'], 'value': f'{config["client"]} — Meta Instant Form'})
+    # Generic field mapping: if the GHL field key matches a Meta form field key, map it
+    field_key_map = {
+        'travel_timeline': fields.get('travel_timeline'),
+        'group_size':      fields.get('group_size'),
+        'budget':          fields.get('budget_per_person'),
+        'experience':      fields.get('experience_type'),
+        'business_type':   fields.get('business_type'),
+        'monthly_revenue': fields.get('monthly_revenue'),
+        'running_ads':     fields.get('running_ads'),
+        'marketing_budget':fields.get('marketing_budget'),
+        'biggest_challenge':fields.get('biggest_challenge'),
+    }
+    for cf_key, cf_id in cf_map.items():
+        if cf_key == 'lead_source':
+            custom_fields_payload.append({'id': cf_id, 'value': f'{config["client"]} — Meta Instant Form'})
+        elif field_key_map.get(cf_key):
+            custom_fields_payload.append({'id': cf_id, 'value': field_key_map[cf_key]})
 
     payload = {
         'locationId': LOCATION_ID,
@@ -191,16 +213,30 @@ def format_message(fields, config, created_time):
     emoji  = config['emoji']
     client = config['client']
 
+    # Agency-specific fields
+    biz_type    = fields.get('business_type', '')
+    revenue     = fields.get('monthly_revenue', '')
+    ads         = fields.get('running_ads', '')
+    mkt_budget  = fields.get('marketing_budget', '')
+    challenge   = fields.get('biggest_challenge', '')
+
     lines = [
         f"{emoji} *NEW LEAD — {client}*\n",
         f"👤 *Name:* {name}",
         f"📧 *Email:* {email}",
         f"📞 *Phone:* {phone}",
     ]
+    # Safari fields
     if timeline:   lines.append(f"✈️ *Travel Timeline:* {timeline}")
     if group:      lines.append(f"👥 *Group Size:* {group}")
     if budget:     lines.append(f"💰 *Budget/Person:* {budget}")
     if experience: lines.append(f"🌍 *Experience:* {experience}")
+    # Agency fields
+    if biz_type:   lines.append(f"🏢 *Business Type:* {biz_type}")
+    if revenue:    lines.append(f"💷 *Monthly Revenue:* {revenue}")
+    if ads:        lines.append(f"📊 *Running Ads:* {ads}")
+    if mkt_budget: lines.append(f"💵 *Marketing Budget:* {mkt_budget}")
+    if challenge:  lines.append(f"⚠️ *Biggest Challenge:* {challenge}")
     lines += [
         f"\n🕐 *Received:* {time_str}",
         f"📋 *Pipeline:* {client} → New Lead",
